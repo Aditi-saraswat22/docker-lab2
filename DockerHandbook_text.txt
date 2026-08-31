@@ -1,0 +1,957 @@
+Docker: Fundamentals to Advanced 
+ 
+Docker: From Fundamentals to Advanced  
+A complete handbook for Linux / Ubuntu 
+Learning outcomes 
+• Explain why containers emerged and how they differ from virtual machines. 
+• Describe Docker client-server architecture and the roles of dockerd, containerd, runc, images, registries, 
+networks, and volumes. 
+• Install Docker Engine on Ubuntu and configure non-sudo CLI access with appropriate security warnings. 
+• Use Docker CLI commands to create, run, inspect, manage, debug, export, import, save, load, tag, push, 
+and remove Docker resources. 
+• Write efficient Dockerfiles, understand image layers and cache behavior, and use multi-stage builds and 
+BuildKit. 
+• Configure container networking, port publishing, DNS-based service discovery, storage, resource limits, 
+restart policies, health checks, and environment variables. 
+• Define multi-container applications with Docker Compose. 
+• Apply baseline container security practices and diagnose common Docker failures. 
+• Integrate Docker images into a CI/CD workflow such as GitHub + Jenkins + registry + deployment.  Docker: Fundamentals to Advanced 
+ 
+1. Motivation and History of Docker 
+1.1 The problem Docker addresses 
+Before containers became mainstream, applications were commonly installed directly on a server or packaged 
+inside virtual machines. Direct installation frequently caused dependency conflicts: two applications might 
+require different versions of Python, Java, OpenSSL, libc, or system libraries. Moving the same application from 
+a developer laptop to a testing or production host could therefore change its behavior. 
+Docker popularized a packaging model in which the application and its user-space dependencies are delivered 
+together as an image. The image can be used to create isolated container processes on compatible container 
+hosts. This reduces environmental drift and makes deployment repeatable. 
+ 
+Figure 2. Selected milestones in the evolution of container technologies 
+1.2 Short history 
+Milestone Why it matters 
+1979 - chroot Early filesystem-root isolation concept in Unix. 
+2000 - FreeBSD Jails Stronger OS-level isolation and administration model. 
+2004 - Solaris Zones Mature operating-system virtualization on Solaris. 
+2006-2008 - Linux namespaces/cgroups Kernel primitives used for process/resource isolation and control. 
+2008 - LXC Linux containers became more accessible through a container 
+management layer. 
+2013 - Docker Made container image build, distribution, and execution 
+developer-friendly. 
+2015 - OCI Industry specifications for container image/runtime 
+interoperability. 
+Modern era Docker, containerd, runc, Kubernetes, registries, BuildKit, 
+SBOM/scanning and cloud-native workflows. 
+Docker: Fundamentals to Advanced 
+ 
+1.3 What Docker is - and what it is not 
+• Docker is a platform and toolchain for building, packaging, distributing, and running containerized 
+applications. 
+• A Docker image is not a running virtual machine. It is an image filesystem plus metadata used to create 
+containers. 
+• A container is not “a mini VM” in the strict technical sense. On Linux it is a set of isolated processes using 
+the host kernel. 
+• Docker is not the same as Kubernetes. Docker focuses on container build/run workflows; Kubernetes 
+orchestrates containers across clusters. 
+• Docker Compose is designed for defining and operating multi-container applications, usually on a single 
+Docker environment. 
+2. Container Fundamentals and Virtualization 
+2.1 Virtual machine vs container 
+ 
+Figure 3. Simplified VM and container stack comparison 
+Aspect Virtual machine Container 
+Kernel Usually its own guest kernel Shares host kernel on Linux 
+Startup Typically seconds to minutes Typically very fast 
+Image size Often GBs Often MBs to hundreds of MBs 
+Isolation Strong hypervisor boundary OS-level isolation; security depends on 
+configuration 
+Portability VM image / hypervisor compatibility Container image + compatible 
+runtime/platform 
+Density Lower Higher for many workloads 
+Docker: Fundamentals to Advanced 
+ 
+2.2 Linux primitives behind containers 
+Linux namespaces give processes isolated views of system resources. Common namespaces include PID 
+(process IDs), NET (network stack), MNT (mounts), UTS (hostname/domain name), IPC, USER, and cgroup 
+namespaces. Control groups (cgroups) organize processes and allow resource accounting and controls such as 
+CPU and memory limits. 
+Primitive Conceptual role Example effect 
+PID namespace Process isolation Container sees its own process tree. 
+NET namespace Network isolation Own interfaces, routes, and ports. 
+MNT namespace Mount isolation Container sees its own mount structure. 
+UTS namespace Hostname isolation Container can have its own hostname. 
+USER namespace UID/GID mapping Container identities can map differently on 
+host. 
+cgroups Resource control/accounting Limit CPU, memory, PIDs; observe usage. 
+ 
+Note : namespaces answer “what can this process see?”; cgroups help answer “how much resource can it use?”  
+3. Docker Architecture 
+ 
+Figure 4. Docker client-server architecture with runtime components 
+3.1 Docker client 
+The docker command is the primary CLI. The client sends API requests to the Docker daemon. The client and 
+daemon can run on the same host or communicate with a remote daemon. Typical client commands are docker 
+run, docker build, docker pull, docker push, docker ps, and docker inspect. 
+Docker: Fundamentals to Advanced 
+ 
+3.2 Docker daemon (dockerd) 
+dockerd listens for Docker API requests and manages Docker objects such as images, containers, networks, 
+and volumes. It coordinates lower-level runtime components and registry operations. 
+3.3 containerd and runc 
+Modern Docker Engine uses containerd for container lifecycle and image/runtime plumbing. runc is an OCI-
+compatible low-level runtime used to create and start containers using kernel isolation primitives. For normal 
+Docker work, users interact with the docker CLI rather than calling runc directly. 
+3.4 Registries 
+A registry stores and distributes images. Docker Hub is the common default public registry, but organizations 
+frequently use private registries. An image reference can include registry host, namespace, repository, and tag, 
+for example registry.example.com/team/api:1.4.2. 
+3.5 What happens during docker run 
+1. The CLI sends a create/run request to dockerd. 
+2. Docker checks whether the requested image exists locally. 
+3. If necessary, Docker pulls image content from a registry. 
+4. Docker prepares the container writable layer, network interfaces, mounts, environment, cgroups, 
+namespaces, and runtime configuration. 
+5. The runtime starts the container main process (PID 1 inside its PID namespace). 
+6. The container remains running while its main process remains alive unless behavior is changed by restart 
+policies/orchestration. 
+4. Installing Docker Engine on Ubuntu 
+The recommended classroom installation path is the official Docker APT repository. As of August 2026, Docker 
+documentation lists 64-bit Ubuntu 22.04 LTS, 24.04 LTS, and 26.04 LTS among supported Ubuntu releases. 
+Commands below follow the current official repository method. 
+4.1 Check OS and architecture 
+cat /etc/os-release 
+dpkg --print-architecture 
+uname -r 
+4.2 Remove conflicting packages if present 
+sudo apt remove $(dpkg --get-selections docker.io docker-compose docker-compose-v2 docker-doc 
+docker-buildx podman-docker containerd runc | cut -f1) 
+4.3 Add Docker repository and install 
+sudo apt update 
+sudo apt install ca-certificates curl 
+sudo install -m 0755 -d /etc/apt/keyrings 
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc 
+sudo chmod a+r /etc/apt/keyrings/docker.asc 
+ 
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF 
+Types: deb 
+URIs: https://download.docker.com/linux/ubuntu Docker: Fundamentals to Advanced 
+ 
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") 
+Components: stable 
+Architectures: $(dpkg --print-architecture) 
+Signed-By: /etc/apt/keyrings/docker.asc 
+EOF 
+ 
+sudo apt update 
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-
+plugin 
+4.4 Verify service 
+sudo systemctl status docker 
+sudo systemctl enable --now docker 
+sudo docker run hello-world 
+4.5 Run Docker without sudo 
+sudo groupadd docker  # may already exist 
+sudo usermod -aG docker $USER 
+newgrp docker 
+docker run hello-world 
+Security warning: membership in the docker group grants root-level privileges on a conventional rootful Docker 
+Engine host. Do not solve socket access problems by running chmod 777 /var/run/docker.sock. On shared or 
+sensitive systems, consider rootless Docker instead. 
+4.6 Useful service commands 
+sudo systemctl status docker 
+sudo systemctl start docker 
+sudo systemctl stop docker 
+sudo systemctl restart docker 
+sudo systemctl enable docker 
+sudo systemctl disable docker 
+journalctl -u docker --since "10 minutes ago" 
+Lab: Verify installation 
+Objective: Confirm Docker Engine, CLI, Compose plugin, and non-sudo access. 
+docker version 
+docker info 
+docker compose version 
+docker run --rm hello-world 
+docker ps -a 
+Expected result: hello-world prints a successful installation message and exits. 
+5. Docker CLI Mental Model 
+Docker offers both short commands such as docker ps and object-oriented forms such as docker container ls. 
+Both styles are widely seen. Teach students to recognize both. 
+Object Long-form command Common short form 
+Containers docker container ls docker ps 
+Images docker image ls docker images 
+Networks docker network ls same 
+Volumes docker volume ls same 
+System docker system df same 
+Compose app docker compose ps same Docker: Fundamentals to Advanced 
+ 
+5.1 Help and discovery 
+docker --help 
+docker run --help 
+docker container --help 
+docker image --help 
+docker network --help 
+docker volume --help 
+docker compose --help 
+5.2 Global information 
+docker version 
+docker info 
+docker system df 
+docker system events 
+docker context ls 
+6. Images and Registries 
+6.1 Image concept 
+An image is an immutable, content-addressed collection of filesystem layers plus metadata. A tag is a human-
+readable reference to an image. Multiple tags can refer to the same image content. A digest identifies content 
+cryptographically and is more precise than a mutable tag such as latest. 
+ 
+Figure 5. Read-only image layers plus a runtime writable layer 
+6.2 Core image commands 
+docker image ls 
+docker images 
+docker pull ubuntu:24.04 
+Docker: Fundamentals to Advanced 
+ 
+docker pull nginx:alpine 
+docker image inspect nginx:alpine 
+docker image history nginx:alpine 
+docker image rm IMAGE 
+docker rmi IMAGE 
+docker image prune 
+docker search nginx 
+6.3 Tags and image references 
+docker tag myapp:latest amit/myapp:1.0 
+docker image ls 
+docker push amit/myapp:1.0 
+docker pull amit/myapp:1.0 
+General image reference form: [HOST[:PORT]/]NAMESPACE/REPOSITORY[:TAG]. If the registry host is omitted, 
+Docker commonly uses Docker Hub. 
+6.4 Digests 
+docker pull alpine:latest 
+docker image inspect alpine:latest --format '{{json .RepoDigests}}'  
+Use digests when reproducibility matters because a tag may later be moved to different content while a digest 
+identifies specific content. 
+7. Container Lifecycle and Management 
+ 
+Figure 6. Simplified container lifecycle and common commands 
+7.1 docker run syntax 
+docker run [OPTIONS] IMAGE [COMMAND] [ARG...] 
+Option Meaning Example 
+Docker: Fundamentals to Advanced 
+ 
+-d / --detach Run in background docker run -d nginx 
+-i Keep STDIN open docker run -i ubuntu 
+-t Allocate TTY docker run -it ubuntu bash 
+--name Assign a name --name web1 
+--rm Delete container on exit docker run --rm alpine echo hi 
+-p Publish a port -p 8080:80 
+-e Set env variable -e MODE=prod 
+-v Volume/bind shorthand -v data:/data 
+--mount Explicit mount syntax --mount type=volume,... 
+--network Attach to a network --network app-net 
+--restart Restart policy --restart unless-stopped 
+--memory Memory limit --memory 512m 
+--cpus CPU limit --cpus 1.5 
+--read-only Read-only root filesystem --read-only 
+7.2 Create, start, stop, restart, kill, remove 
+docker create --name demo ubuntu sleep 300 
+docker start demo 
+docker stop demo 
+docker restart demo 
+docker kill demo 
+docker rm demo 
+docker rm -f demo 
+docker create creates the container configuration and writable layer but does not start the main process. 
+docker run is effectively create + start. docker stop requests graceful termination and then escalates after a 
+timeout; docker kill sends a signal immediately (default SIGKILL). 
+7.3 List and filter containers 
+docker ps 
+docker ps -a 
+docker ps -q 
+docker ps --filter status=exited 
+docker ps --format 'table {{.Names}} {{.Image}} {{.Status}} {{.Ports}}'  
+7.4 Rename, wait, diff, port 
+docker rename oldname newname 
+docker wait CONTAINER 
+docker diff CONTAINER 
+docker port CONTAINER 
+Lab: Container lifecycle 
+Objective: Create a named Ubuntu container, inspect its state, stop it, restart it, and remove it. 
+docker run -d --name lifecycle-demo ubuntu sleep 600 
+docker ps 
+docker inspect lifecycle-demo --format '{{.State.Status}}' 
+docker stop lifecycle-demo 
+docker ps -a 
+docker start lifecycle-demo 
+docker rm -f lifecycle-demo 
+8. Working Inside Containers 
+8.1 Interactive shell 
+docker run -it --name ubuntu-lab ubuntu:24.04 bash 
+# inside the container Docker: Fundamentals to Advanced 
+ 
+whoami 
+hostname 
+cat /etc/os-release 
+ps aux 
+exit 
+8.2 docker exec 
+docker exec starts a new command inside an already running container. It does not replace the container main 
+process and only works while the container is running. 
+docker exec -it mycontainer bash 
+docker exec -it mycontainer sh 
+docker exec mycontainer env 
+docker exec mycontainer ps aux 
+docker exec -u 0 mycontainer id 
+8.3 Attach and detach 
+docker attach CONTAINER 
+# default detach key sequence often: Ctrl-p Ctrl-q 
+Use docker exec for most administrative inspection. docker attach connects directly to the container main 
+process streams and can be more disruptive depending on the process. 
+8.4 Copying files 
+docker cp local.txt container:/tmp/local.txt 
+docker cp container:/var/log/app.log ./app.log 
+8.5 Commit - useful for teaching, not preferred for reproducible builds 
+docker commit container_name demo-image:v1 
+For production workflows, prefer a Dockerfile. docker commit captures filesystem changes but is harder to 
+audit and reproduce. Docker: Fundamentals to Advanced 
+ 
+9. Port Publishing and Docker Networking 
+ 
+Figure 7. Port publishing and user-defined bridge networking 
+9.1 Expose vs publish 
+A service listening on port 80 inside a container is not automatically reachable from the host network. Port 
+publishing maps a host port/address to a container port. EXPOSE in a Dockerfile is metadata/documentation; it 
+does not itself publish a port. 
+docker run -d --name web -p 8080:80 nginx 
+docker port web 
+curl http://localhost:8080 
+9.2 Common publish forms 
+docker run -d -p 8080:80 nginx 
+docker run -d -p 127.0.0.1:8080:80 nginx 
+docker run -d -P nginx 
+Binding to 127.0.0.1 restricts access to the local host interface. Binding to all interfaces can expose the service 
+externally depending on host routing/firewall configuration. 
+9.3 Network drivers and use cases 
+Driver / mode Typical use 
+bridge Default single-host networking; user-defined bridge is preferred 
+for app stacks. 
+host Container shares host network namespace; no normal NAT/port 
+publishing isolation. 
+none No network connectivity except loopback. 
+overlay Multi-host networking in Swarm environments. 
+macvlan / ipvlan Expose containers more directly on physical/L2/L3 networks for 
+specialized use cases. 
+Docker: Fundamentals to Advanced 
+ 
+9.4 Network commands 
+docker network ls 
+docker network inspect bridge 
+docker network create app-net 
+docker run -d --name web --network app-net nginx 
+docker run -d --name db --network app-net mysql:8 
+docker network connect app-net existing-container 
+docker network disconnect app-net existing-container 
+docker network rm app-net 
+docker network prune 
+9.5 Service discovery 
+Containers on a user-defined bridge network have built-in DNS-based name resolution. A container can 
+connect to another container using its container or Compose service name rather than hard-coding IP 
+addresses. 
+Lab: Container networking 
+Objective: Create two containers on a user-defined bridge and verify name resolution. 
+docker network create class-net 
+docker run -d --name web --network class-net nginx 
+docker run --rm --network class-net busybox nslookup web 
+docker network inspect class-net 
+docker rm -f web 
+docker network rm class-net 
+10. Docker Storage: Volumes, Bind Mounts, and tmpfs 
+ 
+Figure 8. Three common Docker storage choices 
+Docker: Fundamentals to Advanced 
+ 
+10.1 Why persistence is needed 
+A container writable layer is tied to the container lifecycle and is not an appropriate persistence mechanism for 
+important application data. Docker supports named volumes, bind mounts, and tmpfs mounts. 
+10.2 Named volumes 
+docker volume create app-data 
+docker volume ls 
+docker volume inspect app-data 
+docker run --rm -v app-data:/data alpine sh -c 'echo hello > /data/file.txt' 
+docker run --rm -v app-data:/data alpine cat /data/file.txt 
+docker volume rm app-data 
+docker volume prune 
+10.3 Bind mounts 
+mkdir -p "$HOME/docker-site" 
+printf '<h1>Hello Docker</h1> 
+' > "$HOME/docker-site/index.html" 
+docker run -d --name site -p 8080:80 -v "$HOME/docker-site:/usr/share/nginx/html:ro" nginx 
+10.4 --mount syntax 
+docker run --rm --mount type=volume,src=app-data,dst=/data alpine ls -la /data 
+docker run --rm --mount type=bind,src="$PWD",dst=/workspace,readonly alpine ls /workspace 
+--mount is verbose but explicit and easier to read in automation. -v remains extremely common and compact. 
+10.5 tmpfs 
+docker run --rm --tmpfs /run:size=64m alpine sh -c 'mount | grep /run'  
+10.6 Backup and restore a named volume 
+# Backup 
+docker run --rm -v app-data:/data -v "$PWD:/backup" alpine tar czf /backup/app-data.tgz -C 
+/data . 
+ 
+# Restore 
+docker run --rm -v app-data:/data -v "$PWD:/backup" alpine sh -c 'cd /data && tar xzf 
+/backup/app-data.tgz'  Docker: Fundamentals to Advanced 
+ 
+11. Dockerfile Fundamentals 
+ 
+Figure 9. From source code and Dockerfile to image, registry, and container 
+A Dockerfile is a declarative build recipe. BuildKit interprets the instructions, constructs layers, and produces 
+an image. 
+11.1 Minimal example 
+# Dockerfile 
+FROM python:3.12-slim 
+WORKDIR /app 
+COPY app.py . 
+CMD ["python", "app.py"] 
+docker build -t python-demo:1.0 . 
+docker run --rm python-demo:1.0 
+11.2 Important Dockerfile instructions 
+Instruction Purpose Teaching point 
+FROM Select base image / start stage Every stage normally starts with FROM. 
+WORKDIR Set working directory Affects subsequent RUN/COPY/CMD 
+context. 
+COPY Copy build-context files Preferred for ordinary file copies. 
+ADD Copy with extra behaviors Use only when its extra behavior is 
+required. 
+RUN Execute build-time command Creates filesystem changes in image build. 
+ENV Set image environment variable Persists into container unless overridden. 
+ARG Build-time variable Not intended for secrets. 
+EXPOSE Document intended port Does not publish port. 
+USER Set runtime/build user for later steps Use non-root where possible. 
+VOLUME Declare mount point metadata Often avoided in app Dockerfiles when 
+deployment config controls storage. 
+HEALTHCHECK Define health probe Helps detect unhealthy service state. 
+CMD Default command/args Can be overridden by docker run 
+Docker: Fundamentals to Advanced 
+ 
+command. 
+ENTRYPOINT Primary executable docker run args commonly append to 
+exec-form entrypoint. 
+LABEL Image metadata Useful for ownership/version/source 
+metadata. 
+SHELL Change shell for shell-form instructions Advanced platform-specific use. 
+11.3 CMD vs ENTRYPOINT 
+# CMD only 
+CMD ["python", "app.py"] 
+ 
+# ENTRYPOINT with default arguments 
+ENTRYPOINT ["python", "app.py"] 
+CMD ["--port", "8080"] 
+Exec form using JSON arrays is generally preferred because signal handling and argument boundaries are 
+clearer. Shell form runs through a shell and can change signal/variable-expansion behavior. 
+11.4 Build context 
+The final dot in docker build -t myapp . is the build context. Files in the context may be transferred to the builder 
+unless excluded or unused by modern BuildKit optimizations. Keep the context small and use .dockerignore. 
+12. Image Layers, Build Cache, .dockerignore and BuildKit 
+12.1 Layer and cache mental model 
+Dockerfile instructions create a build graph and filesystem layers. If an earlier instruction changes, downstream 
+cached steps may need rebuilding. Order instructions from relatively stable dependencies to frequently 
+changing source code when this improves cache reuse. 
+# Less cache-friendly 
+COPY . /app 
+RUN pip install -r /app/requirements.txt 
+ 
+# More cache-friendly 
+COPY requirements.txt /app/requirements.txt 
+RUN pip install -r /app/requirements.txt 
+COPY . /app 
+12.2 .dockerignore 
+.git 
+__pycache__/ 
+*.pyc 
+.venv/ 
+node_modules/ 
+.env 
+*.log 
+build/ 
+dist/ 
+Do not send large irrelevant directories, secrets, source-control metadata, local virtual environments, or 
+dependency caches into a build context unless explicitly required. 
+12.3 Build options 
+docker build -t myapp:1.0 . 
+docker build --no-cache -t myapp:clean . 
+docker build --pull -t myapp:fresh . Docker: Fundamentals to Advanced 
+ 
+docker build -f Dockerfile.prod -t myapp:prod . 
+docker build --target test -t myapp:test . 
+docker build --build-arg APP_VERSION=1.2.3 -t myapp:1.2.3 . 
+12.4 BuildKit 
+BuildKit is the modern Docker builder backend. It improves build performance, cache management, concurrent 
+build graph execution, and advanced Dockerfile features. Buildx exposes extended BuildKit capabilities 
+including multi-platform builds and builder instances. 
+docker buildx version 
+docker buildx ls 
+docker buildx create --name class-builder --use 
+docker buildx inspect --bootstrap 
+docker buildx build --platform linux/amd64,linux/arm64 -t example/myapp:1.0 --push . 
+Multi-platform builds often need a registry push or an output mode that can represent multiple architectures. 
+The exact supported behavior depends on the builder driver and host configuration. 
+13. Multi-stage Builds and Image Optimization 
+ 
+Figure 10. Multi-stage build keeps build tools out of the final runtime image 
+13.1 Example: compiled application 
+# syntax=docker/dockerfile:1 
+FROM golang:1.25 AS builder 
+WORKDIR /src 
+COPY . . 
+RUN CGO_ENABLED=0 go build -o /out/app ./cmd/app 
+ 
+FROM gcr.io/distroless/static-debian12 
+COPY --from=builder /out/app /app 
+Docker: Fundamentals to Advanced 
+ 
+USER nonroot:nonroot 
+ENTRYPOINT ["/app"] 
+13.2 Optimization checklist 
+• Use a minimal, maintained runtime image appropriate for the application. 
+• Separate build tools from runtime dependencies with multi-stage builds. 
+• Order Dockerfile instructions to maximize cache reuse. 
+• Pin versions or digests where reproducibility requires it. 
+• Remove temporary package metadata in the same RUN instruction when relevant. 
+• Use .dockerignore. 
+• Do not bake credentials, tokens, private keys, or secrets into layers. 
+• Run the application as a non-root user when possible. 
+• Use build cache mounts/secrets for advanced builds rather than persisting sensitive data in layers. 
+13.3 Inspect image size and layers 
+docker image ls 
+docker history --no-trunc myapp:1.0 
+docker image inspect myapp:1.0 --format '{{.Size}}'  
+14. Environment, Secrets, Health Checks, Restart Policies and 
+Resources 
+14.1 Environment variables 
+docker run --rm -e APP_ENV=production alpine env 
+docker run --rm --env-file .env myapp:1.0 
+Environment variables are convenient configuration, but they are not automatically secret. Avoid placing long-
+lived credentials in Dockerfiles or command history. Use deployment-appropriate secret mechanisms. 
+14.2 Restart policies 
+Policy Behavior summary 
+no Default; do not automatically restart. 
+on-failure[:N] Restart when process exits non-zero, optionally limited attempts. 
+always Restart after exit and when daemon restarts, subject to Docker 
+behavior. 
+unless-stopped Like always except respect explicit stopped state across daemon 
+restart. 
+docker run -d --restart unless-stopped --name web nginx 
+docker update --restart always web 
+14.3 Health checks 
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 \ 
+  CMD curl -f http://localhost/health || exit 1 
+docker inspect --format '{{json .State.Health}}' CONTAINER 
+14.4 CPU, memory and PID limits 
+docker run -d --name limited --memory 512m --cpus 1.0 nginx 
+docker run -d --pids-limit 100 nginx 
+docker stats 
+docker stats --no-stream Docker: Fundamentals to Advanced 
+ 
+14.5 ulimits and shared memory 
+docker run --rm --ulimit nofile=1024:2048 alpine sh -c 'ulimit -n' 
+docker run --rm --shm-size=256m alpine df -h /dev/shm 
+15. Docker Compose 
+ 
+Figure 11. Compose defines services, networks, volumes, environment, dependencies, and health 
+15.1 Why Compose 
+Docker Compose lets you describe a multi-container application in a YAML file and operate the application as a 
+unit. It is particularly useful for development environments, demonstrations, testing stacks, and single-host 
+application deployments. 
+15.2 Example compose.yaml 
+services: 
+  web: 
+    image: nginx:alpine 
+    ports: 
+      - "8080:80" 
+    volumes: 
+      - ./html:/usr/share/nginx/html:ro 
+    restart: unless-stopped 
+ 
+  redis: 
+    image: redis:alpine 
+    volumes: 
+      - redis-data:/data 
+ 
+volumes: 
+  redis-data: 
+Docker: Fundamentals to Advanced 
+ 
+15.3 Compose commands 
+docker compose config 
+docker compose pull 
+docker compose build 
+docker compose up 
+docker compose up -d 
+docker compose ps 
+docker compose logs 
+docker compose logs -f web 
+docker compose exec web sh 
+docker compose restart web 
+docker compose stop 
+docker compose start 
+docker compose down 
+docker compose down -v 
+docker compose down -v removes named volumes declared for the project and can therefore destroy 
+persistent data. Use it deliberately. 
+15.4 Scaling 
+docker compose up -d --scale worker=3 
+When scaling a service, avoid fixed host-port mappings that cannot be allocated to multiple replicas on the 
+same host unless your architecture accounts for them. 
+Lab: Compose website stack 
+Objective: Run a web service and a Redis service using one Compose file. 
+mkdir compose-lab && cd compose-lab 
+mkdir html 
+printf '<h1>Compose Lab</h1> 
+' > html/index.html 
+# create compose.yaml from the example in the handbook 
+docker compose config 
+docker compose up -d 
+docker compose ps 
+curl http://localhost:8080 
+docker compose down 
+16. Sharing and Shipping Images 
+16.1 Registry workflow 
+docker login 
+docker tag myapp:1.0 USERNAME/myapp:1.0 
+docker push USERNAME/myapp:1.0 
+docker pull USERNAME/myapp:1.0 
+docker logout 
+16.2 Save/load - transport Docker images as tar archives 
+docker save -o myapp_1.0.tar myapp:1.0 
+docker load -i myapp_1.0.tar 
+docker save/load preserves image layers, tags, and image metadata. This is the preferred offline image-transfer 
+mechanism when you need to move an image without a registry. Docker: Fundamentals to Advanced 
+ 
+16.3 Export/import - container filesystem archive 
+docker export -o container-fs.tar CONTAINER 
+cat container-fs.tar | docker import - imported-image:1.0 
+docker export/import is different from save/load: export flattens a container filesystem and does not preserve 
+the original image history/layer metadata in the same way. Teach this difference explicitly. 
+16.4 Emailing an image 
+Technically you can docker save an image to a .tar file, compress/split it if necessary, and transfer the archive 
+through email or another channel. In practice, container images are often too large for email limits, so a registry, 
+artifact repository, cloud drive, or secure file transfer is usually more appropriate. 
+docker save myapp:1.0 | gzip > myapp_1.0.tar.gz 
+# recipient 
+gunzip -c myapp_1.0.tar.gz | docker load 
+17. Docker Security Fundamentals 
+ 
+Figure 12. Baseline defense-in-depth practices 
+17.1 Core principles 
+• Use trusted and maintained base images. 
+• Keep images small and remove unnecessary packages. 
+• Run application processes as non-root when feasible. 
+• Do not use --privileged unless the workload truly requires it. 
+• Drop unneeded Linux capabilities and add only required capabilities. 
+• Prefer read-only root filesystems and explicit writable mounts when the app allows it. 
+• Set CPU, memory, PID, and ulimit constraints where appropriate. 
+Docker: Fundamentals to Advanced 
+ 
+• Protect the Docker daemon socket. Never expose it casually to containers or networks. 
+• Treat docker-group membership as root-equivalent on conventional rootful Docker. 
+• Scan images and dependencies; patch/rebuild images rather than manually changing long-running 
+containers. 
+• Keep secrets out of Dockerfiles, layers, Git repositories, command history, and logs. 
+17.2 Capabilities and privileged mode 
+docker run --rm --cap-drop ALL --cap-add NET_BIND_SERVICE myimage 
+docker run --rm --read-only --tmpfs /tmp myimage 
+--privileged significantly expands container access to host devices and capabilities. It should not be a default 
+troubleshooting switch. 
+17.3 Rootless mode 
+Rootless Docker runs both the daemon and containers without root privileges, using user namespaces. It 
+reduces risk from daemon/runtime vulnerabilities but has prerequisites and some operational differences. It is 
+worth introducing for shared systems and security-focused courses. 
+17.4 Docker socket risk 
+ls -l /var/run/docker.sock 
+A process with unrestricted access to the Docker daemon can often obtain host-level control. Avoid mounting 
+/var/run/docker.sock into ordinary application containers. 
+18. Logs, Inspection and Troubleshooting 
+ 
+Figure 13. A practical troubleshooting sequence 
+Docker: Fundamentals to Advanced 
+ 
+18.1 Logs 
+docker logs CONTAINER 
+docker logs -f CONTAINER 
+docker logs --tail 100 CONTAINER 
+docker logs --since 10m CONTAINER 
+docker inspect CONTAINER 
+18.2 Inspect formatted fields 
+docker inspect web --format '{{.State.Status}}' 
+docker inspect web --format '{{json .NetworkSettings.Networks}}' 
+docker inspect web --format '{{json .Mounts}}' 
+docker inspect web --format '{{.Config.Image}}'  
+18.3 Processes and resources 
+docker top CONTAINER 
+docker stats 
+docker stats --no-stream 
+docker system df 
+docker system df -v 
+18.4 Common failure patterns 
+Symptom Likely checks 
+Container exits immediately docker ps -a; docker logs; verify main process does not exit. 
+Port not reachable docker ps ports; docker port; service bind address; host firewall; 
+correct -p mapping. 
+Permission denied on bind mount Host ownership/mode; container UID/GID; SELinux/AppArmor 
+context if relevant. 
+Cannot resolve another container Ensure same user-defined network; use correct service/container 
+name. 
+No space left on device docker system df; host df -h; unused images/build 
+cache/volumes. 
+OOMKilled docker inspect State; memory limit; application memory use; host 
+memory pressure. 
+Image pull denied Registry/login/repository/tag permissions; exact image reference. 
+Build cache unexpected Review COPY ordering, context changes, --no-cache, --pull, build 
+args. 
+Docker permission denied Check group membership and socket ownership; do not chmod 
+777 the socket. 
+18.5 Cleanup commands 
+docker container prune 
+docker image prune 
+docker image prune -a 
+docker volume prune 
+docker network prune 
+docker builder prune 
+docker system prune 
+docker system prune -a --volumes 
+Prune commands delete unused resources. The -a and --volumes variants can remove more than students 
+expect. Always inspect before using them on an important machine. Docker: Fundamentals to Advanced 
+ 
+19. Advanced Docker Features and Administration 
+19.1 Contexts and remote engines 
+docker context ls 
+docker context show 
+docker context create remote --docker "host=ssh://user@server" 
+docker context use remote 
+docker context use default 
+19.2 Events 
+docker events 
+docker events --filter type=container 
+docker events --since 10m 
+19.3 Labels 
+docker run -d --label owner=devops --label env=lab nginx 
+docker ps --filter label=env=lab 
+19.4 Update a running container configuration 
+docker update --cpus 1.0 --memory 512m CONTAINER 
+docker update --restart unless-stopped CONTAINER 
+19.5 Build cache management 
+docker builder ls 
+docker builder prune 
+docker buildx du 
+docker buildx prune 
+19.6 Multi-platform concepts 
+An image index/manifest can reference platform-specific images, such as linux/amd64 and linux/arm64 
+variants. Buildx can build multi-platform images with appropriate builders. Emulation may be available but 
+native builders are preferable for performance-sensitive pipelines. 
+19.7 Swarm awareness 
+Docker Engine includes Swarm mode commands such as docker swarm, docker service, docker node, stack, 
+secret, and config. They are important historically and remain supported, but a six-hour Docker fundamentals 
+course should teach only the conceptual distinction unless Swarm is a course objective. 
+docker swarm --help 
+docker service --help 
+docker stack --help 
+19.8 Desktop vs Engine 
+Docker Engine is the daemon/runtime stack typically installed directly on Linux servers. Docker Desktop is a 
+developer application for macOS, Windows, and Linux that bundles Docker tooling and additional developer 
+features. Do not treat Docker Desktop and Docker Engine as identical installation models. Docker: Fundamentals to Advanced 
+ 
+20. Docker in CI/CD 
+ 
+Figure 14. Typical Git → CI → Docker image → registry → deployment pipeline 
+20.1 Why Docker fits CI/CD 
+A CI pipeline can build an image from version-controlled source, run tests against that exact artifact, tag it with 
+a version or commit SHA, push it to a registry, and deploy the same artifact to another environment. This 
+reduces “build again in production” drift. 
+20.2 Jenkins-style pipeline outline 
+pipeline { 
+  agent any 
+  stages { 
+    stage('Checkout') { steps { checkout scm } } 
+    stage('Build Image') { steps { sh 'docker build -t myapp:${BUILD_NUMBER} .' } } 
+    stage('Test') { steps { sh 'docker run --rm myapp:${BUILD_NUMBER} pytest -q' } } 
+    stage('Tag') { steps { sh 'docker tag myapp:${BUILD_NUMBER} 
+registry.example/myapp:${BUILD_NUMBER}' } } 
+    stage('Push') { steps { sh 'docker push registry.example/myapp:${BUILD_NUMBER}' } } 
+  } 
+} 
+In real Jenkins environments, registry credentials should come from Jenkins credential mechanisms rather than 
+being hard-coded in Jenkinsfiles. Docker daemon access from CI agents must be secured carefully. 
+20.3 Deployment pattern 
+docker pull registry.example/myapp:42 
+docker rm -f myapp || true 
+docker run -d --name myapp --restart unless-stopped -p 8080:8080 registry.example/myapp:42 
+For production systems, use orchestration, health checks, rollback, secrets, observability, and controlled 
+deployment strategies rather than relying only on manual docker rm/run sequences. 
+Docker: Fundamentals to Advanced 
+ 
+21. Six-Hour Capstone Lab 
+Goal: build, run, persist, network, inspect, package, and clean up a small containerized web application. The 
+lab intentionally combines the core concepts taught across the session. 
+21.1 Create the project 
+mkdir -p docker-capstone/html 
+cd docker-capstone 
+printf '<h1>Docker Capstone</h1><p>Hello from the container.</p> 
+' > html/index.html 
+cat > Dockerfile <<'EOF' 
+FROM nginx:alpine 
+COPY html/ /usr/share/nginx/html/ 
+HEALTHCHECK --interval=10s --timeout=2s --retries=3 CMD wget -q -O- http://localhost/ || exit 
+1 
+EOF 
+21.2 Build and inspect 
+docker build -t capstone-web:1.0 . 
+docker image ls capstone-web 
+docker history capstone-web:1.0 
+docker inspect capstone-web:1.0 
+21.3 Run with limits and restart policy 
+docker run -d --name capstone-web \ 
+  --restart unless-stopped \ 
+  --memory 256m --cpus 0.5 \ 
+  -p 8080:80 capstone-web:1.0 
+ 
+docker ps 
+curl http://localhost:8080 
+docker stats --no-stream capstone-web 
+21.4 Inspect and debug 
+docker logs capstone-web 
+docker inspect capstone-web --format '{{.State.Status}}' 
+docker exec capstone-web cat /usr/share/nginx/html/index.html 
+docker top capstone-web 
+docker port capstone-web 
+21.5 Save the image for offline transfer 
+docker save capstone-web:1.0 | gzip > capstone-web_1.0.tar.gz 
+ls -lh capstone-web_1.0.tar.gz 
+21.6 Test load 
+docker rm -f capstone-web 
+docker image rm capstone-web:1.0 
+gunzip -c capstone-web_1.0.tar.gz | docker load 
+docker run -d --name capstone-web -p 8080:80 capstone-web:1.0 
+curl http://localhost:8080 
+21.7 Cleanup 
+docker rm -f capstone-web 
+docker image rm capstone-web:1.0 
+rm -f capstone-web_1.0.tar.gz Docker: Fundamentals to Advanced 
+ 
+22. Command Reference 
+Area Command Purpose 
+General docker --help Global help 
+General docker version Client/server versions 
+General docker info Engine information 
+General docker system df Disk usage 
+Container docker run IMAGE Create and start 
+Container docker create IMAGE Create only 
+Container docker ps / docker ps -a List containers 
+Container docker start C Start stopped container 
+Container docker stop C Graceful stop 
+Container docker restart C Restart 
+Container docker kill C Send signal / kill 
+Container docker rm C Remove 
+Container docker exec -it C sh Run command/shell inside 
+Container docker logs -f C Follow logs 
+Container docker inspect C Detailed JSON metadata 
+Container docker top C Processes 
+Container docker stats Resource usage 
+Container docker cp SRC DEST Copy files 
+Container docker diff C Filesystem changes 
+Container docker port C Published ports 
+Image docker image ls List images 
+Image docker pull IMAGE Pull image 
+Image docker build -t NAME . Build image 
+Image docker tag SRC DST Create tag 
+Image docker push IMAGE Push image 
+Image docker image rm IMAGE Remove image 
+Image docker history IMAGE Layer history 
+Image docker save -o x.tar IMAGE Save image archive 
+Image docker load -i x.tar Load image archive 
+Container FS docker export C > c.tar Export flattened container FS 
+Container FS docker import c.tar NAME Import filesystem as image 
+Network docker network ls List networks 
+Network docker network create N Create network 
+Network docker network inspect N Inspect network 
+Network docker network connect N C Connect container 
+Network docker network disconnect N C Disconnect 
+Volume docker volume ls List volumes 
+Volume docker volume create V Create volume 
+Volume docker volume inspect V Inspect volume 
+Compose docker compose up -d Start application 
+Compose docker compose ps List services 
+Compose docker compose logs -f Follow logs 
+Compose docker compose exec S sh Exec in service 
+Compose docker compose down Remove app resources 
+Build docker buildx ls List builders 
+Build docker builder prune Clean build cache 
+Cleanup docker system prune Clean unused objects 
+23. Viva / Interview Questions 
+1. What problem does Docker solve? 
+2. Differentiate an image and a container. 
+3. Why are containers usually lighter than virtual machines? 
+4. What are Linux namespaces and cgroups? 
+5. What is the role of dockerd, containerd, and runc? Docker: Fundamentals to Advanced 
+ 
+6. What happens when docker run is executed? 
+7. Difference between docker run and docker start? 
+8. Difference between docker exec and docker attach? 
+9. What does -it mean? 
+10. Why does an Ubuntu container sometimes exit immediately? 
+11. What is a Docker registry? 
+12. What is a tag? What is a digest? 
+13. Difference between EXPOSE and -p? 
+14. Difference between a named volume and bind mount? 
+15. Why use a user-defined bridge network? 
+16. What is Docker DNS service discovery? 
+17. What is a Dockerfile build context? 
+18. Why use .dockerignore? 
+19. Difference between RUN, CMD, and ENTRYPOINT? 
+20. What is multi-stage build? 
+21. How does build caching work conceptually? 
+22. What is BuildKit? 
+23. What is Docker Compose? 
+24. Difference between docker save/load and docker export/import? 
+25. Why is docker group membership security-sensitive? 
+26. Why is chmod 777 /var/run/docker.sock unsafe? 
+27. What does --privileged do conceptually? 
+28. What are restart policies? 
+29. How do health checks differ from the main process being alive? 
+30. How do you limit memory and CPU? 
+31. How would you troubleshoot a container that exits immediately? 
+32. How do you transfer an image offline? 
+33. How does Docker fit into CI/CD? 
+34. Why should secrets not be stored in Dockerfile ENV/ARG or layers? 
+35. What is rootless Docker? 
+24. Revision Checklist 
+• Can students explain container vs VM without saying “container is just a lightweight VM” as a complete 
+technical definition? 
+• Can students predict whether a docker run command creates a new container or reuses an old one? 
+• Can students explain why a foreground process exiting stops a container? Docker: Fundamentals to Advanced 
+ 
+• Can students distinguish host port and container port in -p 8080:80? 
+• Can students create a user-defined network and use DNS names between containers? 
+• Can students demonstrate data persistence after deleting/recreating a container? 
+• Can students write a basic Dockerfile and explain each instruction? 
+• Can students explain cache-friendly Dockerfile ordering and .dockerignore? 
+• Can students explain save/load vs export/import? 
+• Can students use docker logs, inspect, exec, stats, ps -a, and system df to troubleshoot? 
+• Can students explain the security risk of docker group and Docker socket access? 
+• Can students start/stop a multi-container Compose application? 
+• Can students describe the CI/CD path from source commit to registry image to deployment? 
+25. Official References and Further Reading 
+The handbook uses current Docker terminology and commands aligned with Docker documentation 
+available in August 2026. For production use, always verify version-specific behavior in the official 
+documentation. 
+ 
+1. Docker overview and architecture: https://docs.docker.com/get-started/docker-overview/ 
+2. Docker CLI reference: https://docs.docker.com/reference/cli/docker/ 
+3. Install Docker Engine on Ubuntu: https://docs.docker.com/engine/install/ubuntu/ 
+4. Linux post-installation: https://docs.docker.com/engine/install/linux-postinstall/ 
+5. Docker networking: https://docs.docker.com/engine/network/ 
+6. Docker volumes: https://docs.docker.com/engine/storage/volumes/ 
+7. Docker Compose: https://docs.docker.com/compose/ 
+8. BuildKit: https://docs.docker.com/build/buildkit/ 
+9. Multi-stage builds: https://docs.docker.com/build/building/multi-stage/ 
+10. Rootless mode: https://docs.docker.com/engine/security/rootless/ 
+11. OCI specifications: https://opencontainers.org/ 
+ 

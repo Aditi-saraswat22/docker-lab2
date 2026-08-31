@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker Compose Multi-Container Dashboard | Aditi 2301010020</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #080c14;
+            --card-bg: rgba(15, 23, 42, 0.7);
+            --card-border: rgba(255, 255, 255, 0.08);
+            --text-primary: #ffffff;
+            --text-secondary: #94a3b8;
+            --accent-blue: #06b6d4;
+            --accent-purple: #8b5cf6;
+            --accent-green: #10b981;
+            --accent-orange: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: 'Space Grotesk', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        /* Neon blobs */
+        .blob-container {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.12;
+            animation: moveBlobs 25s infinite alternate;
+        }
+
+        .blob-1 {
+            width: 500px;
+            height: 500px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            top: -10%;
+            right: 10%;
+        }
+
+        .blob-2 {
+            width: 450px;
+            height: 450px;
+            background: linear-gradient(135deg, var(--accent-purple), #f43f5e);
+            bottom: -5%;
+            left: 10%;
+            animation-delay: -7s;
+        }
+
+        @keyframes moveBlobs {
+            0% { transform: translate(0, 0) scale(1); }
+            50% { transform: translate(-80px, 80px) scale(1.1); }
+            100% { transform: translate(60px, -60px) scale(0.9); }
+        }
+
+        .dashboard-wrapper {
+            position: relative;
+            z-index: 1;
+            width: 90%;
+            max-width: 900px;
+            margin: 40px auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .logo-area {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            padding: 8px 16px;
+            border-radius: 30px;
+            margin-bottom: 15px;
+            backdrop-filter: blur(5px);
+        }
+
+        .logo-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-purple);
+            border-radius: 50%;
+            box-shadow: 0 0 15px var(--accent-purple);
+            animation: pulse 2s infinite;
+        }
+
+        .logo-text {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: var(--text-secondary);
+            font-weight: 700;
+        }
+
+        h1 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(to right, var(--text-primary), var(--accent-blue), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 8px;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+            font-weight: 300;
+        }
+
+        .glass-card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            padding: 35px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+            margin-bottom: 25px;
+        }
+
+        /* Profile Block */
+        .profile-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--card-border);
+            padding-bottom: 25px;
+            margin-bottom: 25px;
+        }
+
+        .student-info {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: var(--bg-color);
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.4);
+        }
+
+        .details-text h2 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .details-text p {
+            color: var(--accent-purple);
+            font-size: 0.95rem;
+            letter-spacing: 1px;
+            margin-top: 2px;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid rgba(139, 92, 246, 0.25);
+            padding: 8px 16px;
+            border-radius: 20px;
+        }
+
+        .status-text {
+            color: var(--accent-purple);
+            font-size: 0.85rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Services Grid */
+        .services-title {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.3rem;
+            margin-bottom: 15px;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .services-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 25px;
+        }
+
+        .service-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 15px;
+            padding: 22px;
+            transition: all 0.2s ease;
+        }
+
+        .service-card:hover {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .service-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .service-name {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+
+        .service-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--accent-green);
+        }
+
+        .indicator-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--accent-green);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--accent-green);
+        }
+
+        .service-details {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .detail-line {
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .detail-line span:last-child {
+            color: var(--text-primary);
+            font-weight: 500;
+        }
+
+        /* Compose Topology mapping */
+        .network-topology {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 15px;
+        }
+
+        .topology-title {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        .topology-nodes {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            position: relative;
+        }
+
+        .node {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--card-border);
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-size: 0.85rem;
+            text-align: center;
+            min-width: 140px;
+        }
+
+        .node-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .node-net {
+            font-size: 0.75rem;
+            color: var(--accent-blue);
+        }
+
+        .network-line {
+            height: 2px;
+            background: linear-gradient(to right, var(--accent-blue), var(--accent-purple));
+            flex-grow: 1;
+            margin: 0 15px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .network-line::after {
+            content: 'compose-net';
+            position: absolute;
+            top: -18px;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            letter-spacing: 1px;
+            background-color: var(--bg-color);
+            padding: 0 6px;
+        }
+
+        footer {
+            margin-top: 20px;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(139, 92, 246, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0); }
+        }
+
+        @media (max-width: 600px) {
+            .services-grid { grid-template-columns: 1fr; }
+            .topology-nodes { flex-direction: column; gap: 20px; }
+            .network-line { height: 30px; width: 2px; margin: 10px 0; }
+            .network-line::after { transform: rotate(90deg); top: 5px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="blob-container">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+    </div>
+
+    <div class="dashboard-wrapper">
+        <header>
+            <div class="logo-area">
+                <span class="logo-dot"></span>
+                <span class="logo-text">Docker Compose Stack</span>
+            </div>
+            <h1>Multi-Container Deployment</h1>
+            <p class="subtitle">Distributed Microservices Status Portal</p>
+        </header>
+
+        <main class="glass-card">
+            <!-- Student Header Profile -->
+            <div class="profile-container">
+                <div class="student-info">
+                    <div class="avatar">A</div>
+                    <div class="details-text">
+                        <h2>Aditi</h2>
+                        <p>ROLL NO: 2301010020</p>
+                    </div>
+                </div>
+                <div class="status-badge">
+                    <span class="status-text">Stack Active</span>
+                </div>
+            </div>
+
+            <!-- Services Grid -->
+            <h3 class="services-title">Configured Services</h3>
+            <div class="services-grid">
+                <!-- Nginx Service -->
+                <div class="service-card">
+                    <div class="service-header">
+                        <span class="service-name">web (Nginx)</span>
+                        <div class="service-indicator">
+                            <span class="indicator-dot"></span>
+                            <span>running</span>
+                        </div>
+                    </div>
+                    <div class="service-details">
+                        <div class="detail-line">
+                            <span>Image</span>
+                            <span>nginx:alpine</span>
+                        </div>
+                        <div class="detail-line">
+                            <span>Port Mapping</span>
+                            <span style="color: var(--accent-blue);">8082:80</span>
+                        </div>
+                        <div class="detail-line">
+                            <span>Restart Policy</span>
+                            <span>unless-stopped</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Redis Service -->
+                <div class="service-card">
+                    <div class="service-header">
+                        <span class="service-name">redis (In-Memory)</span>
+                        <div class="service-indicator">
+                            <span class="indicator-dot"></span>
+                            <span>running</span>
+                        </div>
+                    </div>
+                    <div class="service-details">
+                        <div class="detail-line">
+                            <span>Image</span>
+                            <span>redis:alpine</span>
+                        </div>
+                        <div class="detail-line">
+                            <span>Volume Mount</span>
+                            <span style="color: var(--accent-purple);">redis-data</span>
+                        </div>
+                        <div class="detail-line">
+                            <span>Target Path</span>
+                            <span>/data</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Topology Map -->
+            <div class="network-topology">
+                <div class="topology-title">Docker Network Topology</div>
+                <div class="topology-nodes">
+                    <div class="node">
+                        <div class="node-name">web-container</div>
+                        <div class="node-net">IP: 172.20.0.3</div>
+                    </div>
+                    <div class="network-line"></div>
+                    <div class="node">
+                        <div class="node-name">redis-container</div>
+                        <div class="node-net">IP: 172.20.0.2</div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <footer>
+            Multi-Container Docker Compose Assignment &copy; 2026. Aligned with Docker Handbook.
+        </footer>
+    </div>
+</body>
+</html>

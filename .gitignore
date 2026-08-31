@@ -1,0 +1,5 @@
+*.tar
+*.tar.gz
+test_screenshot.png
+__pycache__/
+.DS_Store
